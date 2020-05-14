@@ -1,5 +1,5 @@
 # Overview
-While the primary advertised use-case of UMAP is as a dimension reduction technique (projecting vectors R^n to R^d, with d << n), it is a much more generic algorithm. At a high level, UMAP projects points in one topological (source) space to another topological (target) space via the following steps:
+While the primary advertised use-case of UMAP is as a dimension reduction technique (projecting vectors R^n to R^d, with d << n), it is a much more generic algorithm. At a high level, UMAP projects points in one topological (source) space to another topological (target) space. Both the source and the target spaces must be differentiable manifolds with suitable metrics, with UMAP approximating this manifold for the input data. This ultimately allows for embedding high-dimensional, heterogeneous data in more useful spaces, for example R^2 (if we wish to visualize our data). To do this, UMAP performs the following:
   
 Assumptions:
 - The points in the source space are uniformly distributed on a Riemannian manifold
