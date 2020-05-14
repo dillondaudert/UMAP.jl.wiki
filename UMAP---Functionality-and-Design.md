@@ -35,7 +35,9 @@ knn_search(data, new_data, n_neighbors, metric) -> knn_graph
 
 Alternatively, the user can calculate distances beforehand by some other method and pass them directly to skip this step.
 
-### 1b. KNN Distance Smoothing
+## 2. Fuzzy Simplicial Set Construction
+Each point and its nearest neighbors are converted into a (local) fuzzy simplicial set, which are then combined.
+### 2a. Normalize KNN Distances
 Rather than using the knn distances directly, they are smoothed in order to "fix the cardinality of the fuzzy set to a specific value", in this case log2(k).
 
 To achieve this, for each point x_i in the data we define rho_i and sigma_i such that:
@@ -48,5 +50,7 @@ Then the weights of the graph are defined as
 
 - w((x_i, x_i_j)) = exp( (-max(0, d(x_i, x_i_j) - rho_i)) / sigma_i )
 
-## 2. Fuzzy Simplicial Set Construction
-The knn graph is then converted into a fuzzy simplicial set, where the elements of the set are the edges of the graph (the 1-skeleton) with an associated membership strength function that maps weighted edges to a probability [0, 1] that the given edge exists in the set.
+The effect of this is that the weight of each point to its nearest neighbor with nonzero distance is set to 1 (neighbors with distances of 0 also have a weight of 1), with further points having decreasing positive weights. That is, this normalizes all the weights in the graph to lie in [0, 1].
+This creates a local fuzzy simplicial set for each point.
+### 2b. Combining local fuzzy simplicial sets
+Probabilistic t-conorm ...
