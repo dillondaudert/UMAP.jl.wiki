@@ -69,3 +69,28 @@ struct KNNParams{M<:AbstractMatrix,P}
     params::P
 end
 ```
+
+## 2.2 Fuzzy Simplicial Sets of Views
+For each knn graph constructed in step 2.1, we convert into a global fuzzy simplicial set of the respective view of the data. This function will always return a sparse matrix representing a weighted, undirected graph with the edge weights representing the membership probability of that edge in the fuzzy simplicial set. 
+
+```julia
+# Handle multiple views of the data, this should handle both singular and sequences of src_params 
+function fuzzy_simplicial_set(knn_graphs::Sequence{KNNGraph}, knn_params::Sequence{KNNParams}, src_params; ...)
+    return fuzzy_simplicial_set.(knn_graphs, knn_params, src_params; ...)
+end
+
+# handle a single view
+function fuzzy_simplicial_set(knn_graph, knn_params, src_params; ...)
+    # smooth_knn_dists ...
+    # compute_membership_strengths ...
+    # combine_fuzzy_sets ...
+end
+```
+Then we need the following parameterizations of the src_params:
+```julia
+struct SourceParams
+    local_connectivity
+    set_operation_ratio
+    bandwidth
+end
+```
