@@ -28,3 +28,44 @@ Internally, UMAP can take as input `data` represented as a `Tables.jl` table. Fo
 1. Finding (or providing) the (approximate) knns of each point, with respect to a particular view (column) and metric
 2. Constructing fuzzy simplicial sets in the usual way for each (view, metric) combination
 3. Combine (e.g. intersect) the fuzzy set views into a total view for the final UMAP graph
+
+## 2.1 KNN Search
+If the input data is a Table, then the KNN search step needs to compute an (approx) KNN graph for each (metric, columns) combination. There are several particular special cases that need to be treated: there's one metric for all columns; there is one precomputed distance matrix (or knn graph); there's a collection of metrics and associated columns for each of them and a set of precomputed distance matrices.
+
+- **NOTE**: In the current API, a precomputed distance matrix replaces the input data. There is the potential to also pass the data in if, for the transform, we want to pass in the data instead of another precomputed distance matrix for that view... however, this seems like a niche case and a lot more complex. It's more straightforward for right now to just assume: If the user passes in the precomputed distance matrix for a particular view of the data, then they will be able to do the same for the transform.
+
+```julia
+# Top level to dispatch over multiple knn params
+# NOTE: figure out where is best to index data[cols] 
+function knn_search(data, knn_params::Sequence{KNNParams})
+    return knn_search.((data,), knn_params)
+end
+# and for transform
+function knn_search(data, queries, knn_params::Sequence{KNNParams})
+    return knn_search.((data,), (queries,), knn_params)
+end
+
+# Basic KNN params where we have one metric
+function knn_search(data, knn_params::KNNParams{<:PreMetric, ...}) end
+function knn_search(data, queries, knn_params::KNNParams{<:PreMetric, ...}) end
+
+# Basic KNN params where we have one precomputed dist matrix
+function knn_search(data, knn_params::KNNParams{<:AbstractMatrix, ...}) end
+function knn_search(data, queries, knn_params::KNNParams{<:AbstractMatrix, ...}) end
+``` 
+From these, it's clear that we need KNNParams with at least the following parameterizations:
+```julia
+# nndescent case; cols can be nothing, an instance of col index or a vector of col inds
+struct KNNParams{M<:PreMetric,V,P}
+    n_neighbors::Int
+    metric::M
+    cols::V # which columns fall under this metric
+    params::P
+end
+
+struct KNNParams{M<:AbstractMatrix,P}
+    n_neighbors::Int
+    dists::M
+    params::P
+end
+```
