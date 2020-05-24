@@ -1,6 +1,6 @@
 Notes on API, supported functionality, polymorphism, etc.
 
-# 1. Types
+# 1. General
 ```julia
 """
 A struct encompassing the ways to parameterize the UMAP fit/transform algorithm(s).
@@ -23,7 +23,7 @@ struct UMAPResult{DS, DT, C}
 end 
 ```
 
-# 2. Internal API
+# 2. Construct a global UMAP graph (i.e. fuzzy simplicial set)
 Internally, UMAP can take as input `data` represented as a `Tables.jl` table. For the first half of the algorithm, we need to construct a weighted, undirected graph ("UMAP graph") `G` that approximates the distances between the original (potentially heterogeneous) points in a new metric space. Each column in the table is considered a different "view" of the same dataset, so we need to combine these views by 
 1. Finding (or providing) the (approximate) knns of each point, with respect to a particular view (column) and metric
 2. Constructing fuzzy simplicial sets in the usual way for each (view, metric) combination
@@ -111,3 +111,74 @@ end
 ```
 
 What we're left with after the view fuzzy sets are merged is a single, global UMAP graph. This encodes the topological information of the input data in the source space. Our next step is to initialize a new representation of the data in the target space and perform optimization.
+
+# 3. Optimize the target embedding
+We need a way to initialize the target embedding and then perform optimization.
+
+## 3.1 Initialize target embedding
+We need a way to create a new point on the target manifold. In the simplest case, we choose this manifold to be R^d and can easily generate vectors (e.g. randomly, spectral embedding, weighted averaging of neighbors in the case of transforming new data). It should be possible to embed into many different kinds of manifolds provided we have a differentiable membership function for the target embedding that we can optimize via gradient descent.
+
+The function `initialize_embedding` returns a vector of points in the target space.
+```julia
+# fit
+function initialize_embedding(umap_graph, tgt_params) end
+# transform
+function initialize_embedding(umap_graph, ref_embedding, tgt_params) end
+```
+
+### Types
+The initialization depends on the target manifold we're in. Essentially, these are whatever data and functions we need to generate a point or points in the target space.
+
+```
+struct InitParams{T} # where T is the method (Random / Spectral)
+    n_components
+end
+```
+There could be other ways to parameterize this that may not be provided by default (or maybe only one example).
+
+## 3.2 Initialize the target membership function and derivative
+As previously stated, we need a differentiable membership function for the simplices in the target space. This is a binary function that takes two points (more generically, it could take any l-simplex, but we only care about 1-simplices for the moment) in the target space and returns a value between 0 and 1.
+
+This membership function is approximated by a family of smooth exponential functions.
+```julia
+"""
+Returns a function `membership_fn(distance, x, y)` that takes as input a distance function
+and two points in the target space.
+"""
+function fit_membership_fn(tgt_params) -> membership_fn end
+```
+
+It should also be possible to provide a custom membership function as long as it meets the requirements and has the same signature. In either case, we can use automatic differentiation (probably via [Zygote.jl](https://github.com/FluxML/Zygote.jl) to get functions returning the gradient of the membership function. For efficiency, the loss function is simplified: we drop any constants and decompose into positive and negative terms:
+
+```julia
+# we sample positive edges according to their weights in the UMAP graph
+∇pos(x, y) = gradient((_x, _y) -> log(membership_fn(distance, _x, _y)), x, y)
+# we sample some number of negative edges for each positive edge sampled
+∇neg(x, y) = gradient((_x, _y) -> log(1 - membership_fn(distance, _x, _y)), x, y)
+```
+
+### Types
+```julia
+# fit a and b
+struct TargetParams{M}
+    metric::M
+    min_dist
+    spread
+end
+# provide a and b
+struct TargetParams{M}
+    metric::M
+    a
+    b
+end
+```
+
+## 3.3 Optimize the embedding
+
+### Types
+```julia
+struct OptimizationParams
+
+end
+```
+
