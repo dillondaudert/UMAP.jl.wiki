@@ -53,6 +53,7 @@ function knn_search(data, queries, knn_params::KNNParams{<:PreMetric, ...}) end
 function knn_search(data, knn_params::KNNParams{<:AbstractMatrix, ...}) end
 function knn_search(data, queries, knn_params::KNNParams{<:AbstractMatrix, ...}) end
 ``` 
+### Types
 From these, it's clear that we need KNNParams with at least the following parameterizations:
 ```julia
 # nndescent case; cols can be nothing, an instance of col index or a vector of col inds
@@ -76,8 +77,9 @@ For each knn graph constructed in step 2.1, we convert into a global fuzzy simpl
 
 ```julia
 # Handle multiple views of the data, this should handle both singular and sequences of src_params 
-function fuzzy_simplicial_set(knn_graphs::Sequence{KNNGraph}, knn_params::Sequence{KNNParams}, src_params; ...)
-    return fuzzy_simplicial_set.(knn_graphs, knn_params, src_params; ...)
+function fuzzy_simplicial_set(knn_graphs::Sequence{KNNGraph}, knn_params::Sequence{KNNParams}, src_params, global_src_params)
+   view_fuzzy_sets = fuzzy_simplicial_set.(knn_graphs, knn_params, src_params; ...)
+   return merge_view_fuzzy_simplicial_sets(view_fuzzy_sets, global_src_params)
 end
 
 # handle a single view
@@ -87,11 +89,25 @@ function fuzzy_simplicial_set(knn_graph, knn_params, src_params; ...)
     # combine_fuzzy_sets ...
 end
 ```
+
+
+### Types
 Then we need the following parameterizations of the src_params:
 ```julia
-struct SourceParams
+struct SourceParams # SourceViewParams
     local_connectivity
     set_operation_ratio
     bandwidth
 end
 ```
+The idea for the first SourceParams is that it's per-view, so it is broadcast across all the views (either one for all views, or one for each view). 
+However, there are some parameters for combining all view fuzzy sets into a single fuzzy set that combines all views. We might instead call the previous struct `SourceViewParams` and in addition have the next struct for the global fuzzy simplicial set parameters:
+```julia
+struct SourceParams
+    sets_mix_weight
+    sets_operation_ratio # typically set to 100% intersection
+    # weights for each view specifically?
+end
+```
+
+What we're left with after the view fuzzy sets are merged is a single, global UMAP graph. This encodes the topological information of the input data in the source space. Our next step is to initialize a new representation of the data in the target space and perform optimization.
