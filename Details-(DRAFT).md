@@ -157,9 +157,9 @@ In either case, we can use automatic differentiation (probably via [Zygote.jl](h
 
 ```julia
 # we sample positive edges according to their weights in the UMAP graph
-∇pos(x, y) = gradient((_x, _y) -> log(membership_fn(distance, _x, _y)), x, y)
+pos_grad(x, y) = gradient((_x, _y) -> log(membership_fn(distance, _x, _y)), x, y)
 # we sample some number of negative edges for each positive edge sampled
-∇neg(x, y) = gradient((_x, _y) -> log(1 - membership_fn(distance, _x, _y)), x, y)
+neg_grad(x, y) = gradient((_x, _y) -> log(1 - membership_fn(distance, _x, _y)), x, y)
 ```
 
 ### Types
@@ -181,11 +181,29 @@ end
 ```
 
 ## 3.3 Optimize the embedding
+The target embedding is optimized via stochastic gradient descent. This procedure is relatively straightforward at the moment, so there is not much polymorphism needed here. 
+
+```julia
+function optimize_embedding!(embedding, ref_embedding, umap_graph, tgt_params, opt_params; move_ref)
+    # NOTE: try to compile gradient of target metric here?
+    # NOTE: add epochs_per_sample calculation here? this seems useful (in particular dividing the weights of the
+    #       edges by the maximum weight, so we don't waste any epochs
+    lr = opt_params.learning_rate
+    for epoch in opt_params.n_epochs
+        _optimize_embedding!(embedding, ref_embedding, umap_graph, tgt_params, lr, opt_params...; move_ref=move_ref)
+        lr = ...
+    end
+end
+
+```
 
 ### Types
 ```julia
 struct OptimizationParams
-
+    n_epochs
+    learning_rate
+    repulsion_strength
+    neg_sample_rate
 end
 ```
 
