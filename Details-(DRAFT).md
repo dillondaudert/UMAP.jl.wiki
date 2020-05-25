@@ -5,10 +5,11 @@ Notes on API, supported functionality, polymorphism, etc.
 """
 A struct encompassing the ways to parameterize the UMAP fit/transform algorithm(s).
 """
-struct UMAPConfig{K, S, T, O}
+struct UMAPConfig{K, S, T, G, O}
     knn_params::K # n_neighbors, metric(s), precomputed dists, ...
     src_params::S # local_connectivity, set_operation_ratio, bandwidth
     tgt_params::T # initialization, metrics, fit_ab params (min_dist, spread), ...
+    glb_params::G # global fuzzy set params (for merging views)
     opt_params::O # n_epochs, learning_rate, repulsion_strength, neg_sample_rate, ...
 end
 
@@ -19,7 +20,7 @@ struct UMAPResult{DS, DT, C}
     data::DS
     embedding::DT
     config::C
-    ...
+    # ... internal data, things we might want to cache
 end 
 ```
 
