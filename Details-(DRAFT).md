@@ -16,11 +16,12 @@ end
 """
 The return result from `fit(data, ...)`. Passed to `transform(new_data, umap_result, ...)`
 """
-struct UMAPResult{DS, DT, C}
+struct UMAPResult{DS, DT, C, V}
     data::DS
     embedding::DT
     config::C
     # ... internal data, things we might want to cache
+    views::V # intermediate results (e.g. knns / dists matrices) for each view
 end 
 ```
 
