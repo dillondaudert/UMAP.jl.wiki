@@ -121,17 +121,21 @@ We need a way to create a new point on the target manifold. In the simplest case
 The function `initialize_embedding` returns a vector of points in the target space.
 ```julia
 # fit
-function initialize_embedding(umap_graph, tgt_params) end
+function initialize_embedding(umap_graph, init_params) end
 # transform
-function initialize_embedding(umap_graph, ref_embedding, tgt_params) end
+function initialize_embedding(umap_graph, ref_embedding, init_params) end
 ```
 
 ### Types
 The initialization depends on the target manifold we're in. Essentially, these are whatever data and functions we need to generate a point or points in the target space.
 
 ```
-struct InitParams{T} # where T is the method (Random / Spectral)
-    n_components
+"""
+This initializes points in Euclidean space of a specified dimension according to the given method.
+"""
+struct EuclideanInitialization{I}
+    method:I
+    n_components::Int # this might be extracted out into the encompasses TargetParams
 end
 ```
 There could be other ways to parameterize this that may not be provided by default (or maybe only one example).
@@ -139,7 +143,7 @@ There could be other ways to parameterize this that may not be provided by defau
 ## 3.2 Initialize the target membership function and derivative
 As previously stated, we need a differentiable membership function for the simplices in the target space. This is a binary function that takes two points (more generically, it could take any l-simplex, but we only care about 1-simplices for the moment) in the target space and returns a value between 0 and 1.
 
-This membership function is approximated by a family of smooth exponential functions.
+By default, this membership function is approximated by a family of smooth exponential functions.
 ```julia
 """
 Returns a function `membership_fn(distance, x, y)` that takes as input a distance function
@@ -147,8 +151,9 @@ and two points in the target space.
 """
 function fit_membership_fn(tgt_params) -> membership_fn end
 ```
+It should also be possible to provide a custom membership function as long as it meets the requirements and has the same signature. 
 
-It should also be possible to provide a custom membership function as long as it meets the requirements and has the same signature. In either case, we can use automatic differentiation (probably via [Zygote.jl](https://github.com/FluxML/Zygote.jl) to get functions returning the gradient of the membership function. For efficiency, the loss function is simplified: we drop any constants and decompose into positive and negative terms:
+In either case, we can use automatic differentiation (probably via [Zygote.jl](https://github.com/FluxML/Zygote.jl) to get functions returning the gradient of the membership function (although it's likely a custom adjoint will be written for the default). For efficiency, the loss function is simplified: we drop any constants and decompose into positive and negative terms:
 
 ```julia
 # we sample positive edges according to their weights in the UMAP graph
@@ -160,13 +165,15 @@ It should also be possible to provide a custom membership function as long as it
 ### Types
 ```julia
 # fit a and b
-struct TargetParams{M}
+struct TargetParams{I, M}
+    init::I # e.g. DefaultInitialization
     metric::M
     min_dist
     spread
 end
 # provide a and b
 struct TargetParams{M}
+    init::I
     metric::M
     a
     b
